@@ -32,6 +32,7 @@ import {
 } from '@orval/core';
 
 const WILDCARD_STATUS_CODE_REGEX = /^[1-5]XX$/i;
+const EXACT_STATUS_CODE_REGEX = /^[1-5]\d{2}$/;
 const resolveSchemaRef = (
   schema: OpenApiSchemaObject | OpenApiReferenceObject,
   context: GeneratorOptions['context'],
@@ -40,10 +41,26 @@ const resolveSchemaRef = (
     schema: OpenApiSchemaObject;
   };
 
-const getStatusCodeType = (key: string): string => {
+const getStatusCodeType = (
+  key: string,
+  responseKeys: string[] = [],
+): string => {
   if (WILDCARD_STATUS_CODE_REGEX.test(key)) {
     const prefix = key[0];
-    return `HTTPStatusCode${prefix}xx`;
+    const wildcardType = `HTTPStatusCode${prefix}xx`;
+    const exactStatuses = [
+      ...new Set(
+        responseKeys.filter(
+          (responseKey) =>
+            EXACT_STATUS_CODE_REGEX.test(responseKey) &&
+            responseKey[0] === prefix,
+        ),
+      ),
+    ];
+
+    return exactStatuses.length
+      ? `Exclude<${wildcardType}, ${exactStatuses.join(' | ')}>`
+      : wildcardType;
   }
   return key;
 };
@@ -487,9 +504,10 @@ ${deepObjectParameters.length > 0 ? '  const deepObjectEntries: string[] = [];\n
       dependencies: [],
     });
   }
+  const responseKeys = allResponses.map(({ key }) => key);
   const nonDefaultStatuses = allResponses
     .filter((r) => r.key !== 'default')
-    .map((r) => getStatusCodeType(r.key));
+    .map((r) => getStatusCodeType(r.key, responseKeys));
   const uniqueNonDefaultStatuses = [...new Set(nonDefaultStatuses)];
   const responseDataTypes = allResponses
     .map((r) =>
@@ -524,7 +542,7 @@ ${deepObjectParameters.length > 0 ? '  const deepObjectEntries: string[] = [];\n
       ? uniqueNonDefaultStatuses.length > 0
         ? `Exclude<HTTPStatusCodes, ${uniqueNonDefaultStatuses.join(' | ')}>`
         : 'number'
-      : getStatusCodeType(r.key)
+      : getStatusCodeType(r.key, responseKeys)
   }
 }`,
       };
