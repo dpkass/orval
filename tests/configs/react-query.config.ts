@@ -1671,6 +1671,22 @@ export default defineConfig({
       target: '../specifications/issue-3269.yaml',
     },
   },
+  'nullable-component-ref': {
+    output: {
+      target: '../generated/react-query/nullable-component-ref/endpoints.ts',
+      schemas: '../generated/react-query/nullable-component-ref/model',
+      client: 'react-query',
+      mode: 'tags-split',
+      override: {
+        aliasCombinedTypes: true,
+      },
+      clean: true,
+      formatter: 'prettier',
+    },
+    input: {
+      target: '../specifications/nullable-component-ref.yaml',
+    },
+  },
   // Regression for issue #3066. zod schemas + tags-split + non-JSON request
   // body (multipart/form-data and application/x-www-form-urlencoded). Pre-fix
   // the endpoints imported `${OperationName}Body` from a zod schemas index

@@ -1,5 +1,6 @@
 import { getEnum, getEnumMembers } from '../getters/enum';
 import type { FormDataContext } from '../getters/object';
+import { isComponentRef } from '../getters/ref';
 import type {
   ContextSpec,
   OpenApiReferenceObject,
@@ -7,7 +8,12 @@ import type {
   ResolverValue,
   ScalarValue,
 } from '../types';
-import { isSchemaNullable, jsDoc } from '../utils';
+import {
+  dedupeUnionType,
+  isReference,
+  isSchemaNullable,
+  jsDoc,
+} from '../utils';
 import { resolveValue } from './value';
 
 interface ResolveOptions {
@@ -22,6 +28,54 @@ interface CreateTypeAliasOptions {
   resolvedValue: ResolverValue;
   propName: string | undefined;
   context: ContextSpec;
+}
+
+const nullableRefAnnotationKeys = new Set([
+  'anyOf',
+  'oneOf',
+  'description',
+  'title',
+  'deprecated',
+  'readOnly',
+  'writeOnly',
+  'default',
+  'example',
+  'examples',
+  'externalDocs',
+  'xml',
+]);
+
+function getNullableComponentRef(
+  schema: OpenApiSchemaObject | OpenApiReferenceObject,
+): OpenApiReferenceObject | undefined {
+  if (isReference(schema) || schema.allOf || (schema.anyOf && schema.oneOf)) {
+    return undefined;
+  }
+
+  const members = (schema.anyOf ?? schema.oneOf) as
+    | (OpenApiSchemaObject | OpenApiReferenceObject)[]
+    | undefined;
+  if (
+    members?.length !== 2 ||
+    Object.keys(schema).some((key) => !nullableRefAnnotationKeys.has(key))
+  ) {
+    return undefined;
+  }
+
+  const refMember = members.find(
+    (member): member is OpenApiReferenceObject =>
+      isReference(member) &&
+      isComponentRef(member.$ref) &&
+      Object.keys(member).length === 1,
+  );
+  const nullMember = members.find(
+    (member) =>
+      !isReference(member) &&
+      member.type === 'null' &&
+      Object.keys(member).length === 1,
+  );
+
+  return refMember && nullMember ? refMember : undefined;
 }
 
 /**
@@ -91,6 +145,25 @@ function resolveObjectOriginal({
   context,
   formDataContext,
 }: ResolveOptions): ResolverValue {
+  const nullableRef = getNullableComponentRef(schema);
+  if (nullableRef) {
+    const resolvedRef = resolveValue({
+      schema: nullableRef,
+      name: propName,
+      context,
+      formDataContext,
+    });
+    return {
+      ...resolvedRef,
+      value: dedupeUnionType(`${resolvedRef.value} | null`),
+      // The union is still an inline composition. Keeping it non-ref lets the
+      // enclosing schema remove recursive self-imports while retaining the
+      // component import for ordinary properties.
+      isRef: false,
+      originalSchema: schema as OpenApiSchemaObject,
+    };
+  }
+
   const resolvedValue = resolveValue({
     schema,
     name: propName,

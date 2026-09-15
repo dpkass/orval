@@ -691,6 +691,69 @@ export type ConstEnum = typeof ConstEnumValue;
     );
   });
 
+  it.each(['anyOf', 'oneOf'] as const)(
+    'keeps a nullable component %s reference shared when aliasCombinedTypes is true',
+    (combiner) => {
+      const schema: OpenApiSchemaObject = {
+        type: 'object',
+        required: ['budget'],
+        properties: {
+          budget: {
+            description: 'A nullable shared monetary amount.',
+            [combiner]: [
+              { $ref: '#/components/schemas/MonetaryAmount' },
+              { type: 'null' },
+            ],
+          },
+          flexibleBudget: {
+            anyOf: [
+              { $ref: '#/components/schemas/MonetaryAmount' },
+              { type: 'string' },
+              { type: 'null' },
+            ],
+          },
+        },
+      };
+      const result = generateInterface({
+        name: 'PatchRequest',
+        context: createTestContextSpec({
+          target: 'core-test',
+          workspace: '/tmp',
+          spec: {
+            openapi: '3.1.0',
+            components: {
+              schemas: {
+                MonetaryAmount: {
+                  type: 'object',
+                  properties: {
+                    amount: { type: 'number' },
+                    currency: { type: 'string' },
+                  },
+                },
+              },
+            },
+          },
+          override: { aliasCombinedTypes: true },
+        }),
+        schema,
+      });
+
+      expect(result.map(({ name }) => name)).toEqual([
+        'PatchRequestFlexibleBudget',
+        'PatchRequest',
+      ]);
+      expect(result[1].model).toContain(
+        '/** A nullable shared monetary amount. */\n  budget: MonetaryAmount | null;',
+      );
+      expect(result[1].imports).toContainEqual(
+        expect.objectContaining({ name: 'MonetaryAmount' }),
+      );
+      expect(result[0].model).toBe(
+        'export type PatchRequestFlexibleBudget = MonetaryAmount | string | null;\n',
+      );
+    },
+  );
+
   // Comprehensive test: (a|b) & c & (d|e) & (f|g)
   // Tests: nested oneOf, nested anyOf, sibling oneOf, different positions
   it('allOf + union precedence: should wrap all unions in parens', () => {

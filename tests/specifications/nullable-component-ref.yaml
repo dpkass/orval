@@ -1,0 +1,56 @@
+openapi: 3.1.0
+info:
+  title: Nullable component references
+  version: 1.0.0
+paths:
+  /payments:
+    patch:
+      operationId: patchPayment
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              description: A nullable amount sent as the whole request body.
+              anyOf:
+                - $ref: '#/components/schemas/MonetaryAmount'
+                - type: 'null'
+      responses:
+        '200':
+          description: The updated amount.
+          content:
+            application/json:
+              schema:
+                description: A nullable amount returned as the whole response.
+                anyOf:
+                  - $ref: '#/components/schemas/MonetaryAmount'
+                  - type: 'null'
+components:
+  schemas:
+    PatchRequest:
+      type: object
+      required:
+        - budget
+      properties:
+        budget:
+          description: A nullable shared monetary amount.
+          anyOf:
+            - $ref: '#/components/schemas/MonetaryAmount'
+            - type: 'null'
+        flexibleBudget:
+          description: A complex union that must keep normal anyOf handling.
+          anyOf:
+            - $ref: '#/components/schemas/MonetaryAmount'
+            - type: string
+            - type: 'null'
+    MonetaryAmount:
+      type: object
+      description: An amount in a currency.
+      required:
+        - amount
+        - currency
+      properties:
+        amount:
+          type: number
+        currency:
+          type: string

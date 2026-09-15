@@ -99,6 +99,40 @@ test('mock issue-3574 accumulates strict mock types across operations per tag', 
   }
 });
 
+test('nullable component refs stay shared in properties, request bodies, and responses', async () => {
+  const model = await readFile(
+    generated('default', 'nullable-component-ref', 'model', 'patchRequest.ts'),
+    'utf8',
+  );
+  const axiosEndpoint = await readFile(
+    generated('default', 'nullable-component-ref', 'endpoints.ts'),
+    'utf8',
+  );
+  const reactQueryEndpoint = await readFile(
+    generated(
+      'react-query',
+      'nullable-component-ref',
+      'default',
+      'default.ts',
+    ),
+    'utf8',
+  );
+
+  expect(model).toContain('budget: MonetaryAmount | null;');
+  expect(model).toContain('/** A nullable shared monetary amount. */');
+  expect(model).toContain('flexibleBudget?: PatchRequestFlexibleBudget;');
+  expect(axiosEndpoint).toContain('monetaryAmountNull: MonetaryAmount | null');
+  expect(axiosEndpoint).toContain('AxiosResponse<MonetaryAmount | null>');
+  expect(reactQueryEndpoint).toContain('data: MonetaryAmount | null;');
+  expect(reactQueryEndpoint).toContain('data: MonetaryAmount | null }');
+
+  for (const content of [model, axiosEndpoint, reactQueryEndpoint]) {
+    expect(content).not.toMatch(
+      /PatchRequestBudget|PatchPaymentBody|PatchPayment200/,
+    );
+  }
+});
+
 test('angular issue-3103 emits filterParams in tags-split default service', async () => {
   // Keep this focused assertion alongside the snapshot so #3103 fails with a
   // targeted message instead of a full-file snapshot diff.
