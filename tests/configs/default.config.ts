@@ -681,6 +681,20 @@ export default defineConfig({
       formatter: 'prettier',
     },
   },
+  'nullable-component-ref': {
+    input: {
+      target: '../specifications/nullable-component-ref.yaml',
+    },
+    output: {
+      target: '../generated/default/nullable-component-ref/endpoints.ts',
+      schemas: '../generated/default/nullable-component-ref/model',
+      override: {
+        aliasCombinedTypes: true,
+      },
+      clean: true,
+      formatter: 'prettier',
+    },
+  },
   'nullable-oneof-enums': {
     input: {
       target: '../specifications/nullable-oneof-enums.yaml',
